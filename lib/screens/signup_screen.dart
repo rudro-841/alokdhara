@@ -5,6 +5,7 @@ import '../widgets/app_card.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/wave_header.dart';
+import '../core/user_session.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -36,6 +37,10 @@ class _SignupScreenState extends State<SignupScreen> {
       );
       return;
     }
+    userSession.update(
+      name: _nameController.text,
+      email: _emailController.text,
+    );
     Navigator.pushReplacementNamed(context, '/home');
   }
 

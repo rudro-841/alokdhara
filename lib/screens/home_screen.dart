@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
+import '../core/user_session.dart';
 import '../widgets/app_card.dart';
 import '../widgets/help_sheet.dart';
+import '../widgets/live_clock.dart';
 import '../widgets/mood_selector.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/wave_header.dart';
-
-// Placeholder until the database/login gives us the real name.
-const String _userName = 'Rudro';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -40,7 +39,22 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          WaveHeader(child: HeaderText(small: _greeting(), big: _userName)),
+          WaveHeader(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  // Redraws the name whenever userSession changes.
+                  child: ListenableBuilder(
+                    listenable: userSession,
+                    builder: (context, _) => HeaderText(
+                        small: _greeting(), big: userSession.displayName),
+                  ),
+                ),
+                const LiveClock(),
+              ],
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
             child: Column(

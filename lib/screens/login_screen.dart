@@ -4,6 +4,7 @@ import '../core/validators.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/primary_button.dart';
+import '../core/user_session.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -30,6 +31,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (_formKey.currentState!.validate()) {
       // No database yet, so any valid-looking input is accepted.
       // pushReplacementNamed removes the login screen so "back" won't return here.
+      userSession.update(email: _emailController.text);
       Navigator.pushReplacementNamed(context, '/home');
     }
   }
