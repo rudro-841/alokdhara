@@ -6,6 +6,7 @@ import '../widgets/app_card.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/wave_header.dart';
+import '../core/user_log_database.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -140,6 +141,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
     if (confirmed == true && mounted) {
       userSession.clear();
+      UserLogDatabase.instance.clear(); // delete the mood and journal data too
       Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
     }
   }

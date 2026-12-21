@@ -3,6 +3,7 @@ import '../core/app_colors.dart';
 import '../core/user_session.dart';
 import '../widgets/app_card.dart';
 import '../widgets/primary_button.dart';
+import '../core/user_log_database.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -193,6 +194,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const Divider(height: 1, color: AppColors.border),
                       _SettingsRow(Icons.logout, 'Log out', '', () {
                         userSession.clear(); // forget everything
+                        UserLogDatabase.instance.clear(); // also forget moods, journals, sessions
                         Navigator.pushNamedAndRemoveUntil(
                             context, '/', (route) => false);
                       }),
