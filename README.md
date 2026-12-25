@@ -203,7 +203,7 @@ test/
 ## Author
 
 **Rudro** — Computer Science student, Eastern University, Bangladesh.
-Built as a Software Engineering project.
+Built as a Android and Web Development project.
 
 ## License
 
