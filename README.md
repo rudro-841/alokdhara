@@ -31,7 +31,7 @@ Alokdhara ("stream of light" in Bangla) is a mobile app that helps people check 
 - **Home:** Time-of-day greeting, live date and time, daily stats (streak, check-ins today, mindful minutes), five-face mood selector with optional note, today's wellness checklist, and a "Get help" banner.
 - **Wellness modules:** Guided breathing exercise and meditation timer with animated breathing circle (respects reduce-motion), plus daily journaling prompts with full entry history.
 - **Calendar & Insights:** Week strip, month grid, daily timeline, backdated mood check-ins, 7-day / 30-day mood trend chart, and editable weekly goals.
-- **Daily, Weekly & Monthly summary previews:** Visual summaries across any day, week, or month (with mood mix, short mood notes beside check-ins, previous/next period navigation, collapsible exact text preview, and one-tap copy) that never include private journal text or companion chats.
+- **Daily, Weekly & Monthly summary previews:** Clean visual summaries across any day, week, or month with a 3-way segmented switcher, date navigation (plus one-tap jump back to today/current period), average mood overview with logged-days progress and a 2×2 metric grid, proportional mood mix bar, structured breakdown showing optional short mood notes beside check-ins, collapsible exact text preview, one-tap copy, and a care team shortcut — while never including private journal text or companion chats.
 - **Companion:** Starts with a **Chat or Talk** chooser so you pick your preferred mode up front (with quick switching between modes). Talk mode uses `speech_to_text` (dictation mode with up to 3 minutes per turn, an 8-second pause tolerance, live timer, and animated listening rings) and `flutter_tts` for spoken replies (AI replies are currently placeholders).
 - **Profile & Edit Profile:** Calm profile dashboard with journey stats (day streak, check-ins, mindful minutes — keeping private journals separate from the profile screen), fixed numeric age badge, emergency contact, care team (with Yes/No doctor option), comfort preferences, backup & summaries shortcuts, and **section-focused editing** so every edit action opens only that specific section (`About`, `Emergency contact`, `Care team`, `Comfort preferences`, `Daily reminder`, `Language`, or `Account & security`), plus change password and delete account.
 - **Calming & accessible design:** Purple wave headers, floating navigation bar, silent looping welcome video, reduce-motion support, and Bangla-safe `.characters` text handling.
@@ -49,7 +49,7 @@ Alokdhara ("stream of light" in Bangla) is a mobile app that helps people check 
 | Journaling prompt | `lib/screens/journal_screen.dart` |
 | Calendar | `lib/screens/calendar_screen.dart` |
 | Insights (mood trends & weekly goals) | `lib/screens/insights_view.dart` |
-| Daily / Weekly / Monthly summary preview | `lib/screens/care_summary_screen.dart` |
+| Daily / Weekly / Monthly summary preview (mood mix, notes & copyable text) | `lib/screens/care_summary_screen.dart` |
 | Backup & data (cloud sync + JSON export/restore) | `lib/screens/backup_screen.dart` |
 | Companion (Chat/Talk chooser, extended voice & text chat) | `lib/screens/companion_screen.dart` |
 | Profile | `lib/screens/profile_screen.dart` |
@@ -68,7 +68,7 @@ _Add screenshots to `docs/screenshots/` and link them here._
 | Firestore owner-only security rules (`firestore.rules`) | Done (prototype — review before production) |
 | Wellness modules (breathing, meditation, journaling) | Done |
 | Calendar, Insights, mood trends & weekly goals | Done |
-| Daily, Weekly & Monthly summary previews | Done |
+| Daily, Weekly & Monthly visual summary previews (with mood notes) | Done |
 | Logs & mood journal backup (cloud verification + JSON export/restore) | Done |
 | Companion Chat/Talk chooser, extended voice listening & TTS (`speech_to_text` / `flutter_tts`) | Done |
 | AI companion backend (replacing placeholder replies) | **Not started** |
@@ -181,7 +181,9 @@ test/
 - [x] Cloud Firestore persistence for profile, moods, journals, sessions, and goals
 - [x] Wellness modules (breathing, meditation, journaling)
 - [x] Calendar, Insights, mood trends, and weekly goals
-- [x] Daily, Weekly & Monthly summary previews
+- [x] Daily, Weekly & Monthly visual summary previews with mood notes
+- [x] Companion Chat/Talk chooser and extended voice listening mode
+- [x] Profile dashboard with fixed numeric age and section-focused editing
 - [x] Logs & mood journal backup (cloud verification + JSON export/restore)
 - [ ] Real emergency calling (`url_launcher`) with verified local numbers
 - [ ] Reminder notifications (`flutter_local_notifications`)
