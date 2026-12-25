@@ -48,4 +48,22 @@ class Validators {
     }
     return phoneOptional(value);
   }
+
+  /// An optional fixed age in years (empty is fine, otherwise 5 to 120).
+  static String? ageOptional(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    final age = int.tryParse(value.trim());
+    if (age == null || age < 5 || age > 120) {
+      return 'Enter a valid age (5-120)';
+    }
+    return null;
+  }
+
+  /// A required fixed age in years (5 to 120).
+  static String? ageRequired(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Please enter your age';
+    }
+    return ageOptional(value);
+  }
 }

@@ -25,15 +25,15 @@ Alokdhara ("stream of light" in Bangla) is a mobile app that helps people check 
 
 ## Features
 
-- **Firebase Authentication end-to-end:** Welcome, Log In, Sign Up (full profile setup with mandatory emergency contact and optional doctor/therapist toggle), Forgot Password email reset, persistent sessions via `AuthGate`, Change Password (with re-authentication), Log Out, and permanent Account Deletion (cleaning up Firestore data first).
+- **Firebase Authentication end-to-end:** Welcome, Log In, Sign Up (full profile setup with fixed numeric age, mandatory emergency contact, and Yes/No doctor/therapist toggle), Forgot Password email reset, persistent sessions via `AuthGate`, Change Password (with re-authentication), Log Out, and permanent Account Deletion (cleaning up Firestore data first).
 - **Cloud Firestore persistence & offline cache:** User profile, emergency contact, care team, preferences, mood check-ins, journal entries, wellness sessions, and weekly goals all sync live to Cloud Firestore under `users/{uid}` with unlimited local offline caching.
 - **Logs & mood journal backup:** Dedicated **Backup & data** screen with cloud sync verification, last backup timestamp, complete personal JSON backup export (including mood notes and journal text), in-app backup preview, and deduplicated JSON restore.
 - **Home:** Time-of-day greeting, live date and time, daily stats (streak, check-ins today, mindful minutes), five-face mood selector with optional note, today's wellness checklist, and a "Get help" banner.
 - **Wellness modules:** Guided breathing exercise and meditation timer with animated breathing circle (respects reduce-motion), plus daily journaling prompts with full entry history.
 - **Calendar & Insights:** Week strip, month grid, daily timeline, backdated mood check-ins, 7-day / 30-day mood trend chart, and editable weekly goals.
-- **Daily, Weekly, Monthly & Yearly summary previews:** Factual, privacy-preserving summaries across any day, week, month, or year (with previous/next period navigation and one-tap copy) that never include private journal text, mood notes, or chat messages.
-- **Companion:** Text chat view and voice conversation view using `speech_to_text` and `flutter_tts` with animated listening rings (AI replies are currently placeholders).
-- **Profile & Edit Profile:** Avatar color picker, pronouns, age range, emergency contact, care team, companion tone, "what helps me", daily reminder time, mood-sharing toggle, change password, and delete account.
+- **Daily, Weekly & Monthly summary previews:** Visual summaries across any day, week, or month (with mood mix, short mood notes beside check-ins, previous/next period navigation, collapsible exact text preview, and one-tap copy) that never include private journal text or companion chats.
+- **Companion:** Starts with a **Chat or Talk** chooser so you pick your preferred mode up front (with quick switching between modes). Talk mode uses `speech_to_text` (dictation mode with up to 3 minutes per turn, an 8-second pause tolerance, live timer, and animated listening rings) and `flutter_tts` for spoken replies (AI replies are currently placeholders).
+- **Profile & Edit Profile:** Calm profile dashboard with journey stats (day streak, check-ins, mindful minutes — keeping private journals separate from the profile screen), fixed numeric age badge, emergency contact, care team (with Yes/No doctor option), comfort preferences, backup & summaries shortcuts, and **section-focused editing** so every edit action opens only that specific section (`About`, `Emergency contact`, `Care team`, `Comfort preferences`, `Daily reminder`, `Language`, or `Account & security`), plus change password and delete account.
 - **Calming & accessible design:** Purple wave headers, floating navigation bar, silent looping welcome video, reduce-motion support, and Bangla-safe `.characters` text handling.
 
 ## Screens
@@ -49,11 +49,11 @@ Alokdhara ("stream of light" in Bangla) is a mobile app that helps people check 
 | Journaling prompt | `lib/screens/journal_screen.dart` |
 | Calendar | `lib/screens/calendar_screen.dart` |
 | Insights (mood trends & weekly goals) | `lib/screens/insights_view.dart` |
-| Daily / Weekly / Monthly / Yearly summary preview | `lib/screens/care_summary_screen.dart` |
+| Daily / Weekly / Monthly summary preview | `lib/screens/care_summary_screen.dart` |
 | Backup & data (cloud sync + JSON export/restore) | `lib/screens/backup_screen.dart` |
-| Companion (voice + text chat) | `lib/screens/companion_screen.dart` |
+| Companion (Chat/Talk chooser, extended voice & text chat) | `lib/screens/companion_screen.dart` |
 | Profile | `lib/screens/profile_screen.dart` |
-| Edit profile | `lib/screens/edit_profile_screen.dart` |
+| Edit profile (section-focused or full view) | `lib/screens/edit_profile_screen.dart` |
 
 _Add screenshots to `docs/screenshots/` and link them here._
 
@@ -68,9 +68,9 @@ _Add screenshots to `docs/screenshots/` and link them here._
 | Firestore owner-only security rules (`firestore.rules`) | Done (prototype — review before production) |
 | Wellness modules (breathing, meditation, journaling) | Done |
 | Calendar, Insights, mood trends & weekly goals | Done |
-| Daily, Weekly, Monthly & Yearly summary previews | Done |
+| Daily, Weekly & Monthly summary previews | Done |
 | Logs & mood journal backup (cloud verification + JSON export/restore) | Done |
-| Companion voice input & speech output (`speech_to_text` / `flutter_tts`) | Done |
+| Companion Chat/Talk chooser, extended voice listening & TTS (`speech_to_text` / `flutter_tts`) | Done |
 | AI companion backend (replacing placeholder replies) | **Not started** |
 | Real phone calls from the help sheet (`url_launcher`) | **Not started** (number is shown, not dialed) |
 | Local/push reminder notifications | **Not started** (time is stored only) |
@@ -124,8 +124,8 @@ lib/
 │   ├── date_helpers.dart         Shared date & month helpers
 │   ├── user_log_database.dart    Moods, journals, sessions, goals & backup/restore (Firestore-synced)
 │   ├── user_session.dart         Signed-in user profile & preferences (Firestore-synced)
-│   ├── validators.dart           Form checks (name, email, password, optional/required phone)
-│   └── week_summary.dart         PeriodSummary for Daily, Weekly, Monthly & Yearly previews
+│   ├── validators.dart           Form checks (name, email, password, age, optional/required phone)
+│   └── week_summary.dart         PeriodSummary for Daily, Weekly & Monthly previews
 ├── services/
 │   ├── auth_service.dart         Firebase Auth operations & friendly error mapping
 │   └── firestore_service.dart    Cloud Firestore reads, writes, backup receipt & account cleanup
@@ -181,7 +181,7 @@ test/
 - [x] Cloud Firestore persistence for profile, moods, journals, sessions, and goals
 - [x] Wellness modules (breathing, meditation, journaling)
 - [x] Calendar, Insights, mood trends, and weekly goals
-- [x] Daily, Weekly, Monthly & Yearly summary previews
+- [x] Daily, Weekly & Monthly summary previews
 - [x] Logs & mood journal backup (cloud verification + JSON export/restore)
 - [ ] Real emergency calling (`url_launcher`) with verified local numbers
 - [ ] Reminder notifications (`flutter_local_notifications`)
@@ -193,9 +193,9 @@ test/
 
 ## Privacy and safety notes
 
-- The app does not collect diagnoses, medications, or medical history. Optional fields such as pronouns, age range, and care team can be skipped or set to "Prefer not to say".
+- The app does not collect diagnoses, medications, or medical history. Optional fields such as pronouns and care team can be skipped or set to "Prefer not to say".
 - **Strict user isolation:** Prototype Firestore security rules (`firestore.rules`) enforce owner-only reads and writes (`request.auth.uid == userId`), default-deny on all other paths, and schema/size validation on all documents. Review and test these rules thoroughly before any public release.
-- **Care summaries vs. personal backups:** Shareable Daily/Weekly/Monthly/Yearly summaries deliberately exclude journal text, mood notes, and chat messages. Full JSON backups in **Backup & data** *do* include private journal text and mood notes, so store exported copies securely.
+- **Care summaries vs. personal backups:** Shareable Daily/Weekly/Monthly summaries deliberately exclude private journal text and companion chat messages (while showing optional short mood check-in notes). Full JSON backups in **Backup & data** *do* include private journal text and mood notes, so store exported copies securely.
 - **Account deletion** re-authenticates the user, deletes all Firestore subcollections and profile documents, and permanently deletes the Firebase Auth account.
 - The emergency numbers in `lib/widgets/help_sheet.dart` are marked `[NUMBER]` and must be replaced with real, verified numbers before anyone relies on them.
 - Do not commit private secrets such as service account keys or `.env` files.

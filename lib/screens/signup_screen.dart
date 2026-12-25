@@ -26,13 +26,6 @@ class _SignupScreenState extends State<SignupScreen> {
     'he/him',
     'they/them',
   ];
-  static const _ageOptions = [
-    'Prefer not to say',
-    'Under 18',
-    '18-24',
-    '25-34',
-    '35 or older',
-  ];
   static const _toneOptions = ['Gentle', 'Balanced', 'Direct'];
   static const _toneNotes = {
     'Gentle': 'Soft, warm and patient.',
@@ -68,7 +61,7 @@ class _SignupScreenState extends State<SignupScreen> {
   // About you & preferences
   int _avatarIndex = 0;
   String _pronouns = 'Prefer not to say';
-  String _ageRange = 'Prefer not to say';
+  final _ageController = TextEditingController();
   String _tone = 'Gentle';
   final Set<String> _helpsMe = {};
   bool _reminderOn = false;
@@ -89,6 +82,7 @@ class _SignupScreenState extends State<SignupScreen> {
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _ageController.dispose();
     _emNameController.dispose();
     _emPhoneController.dispose();
     _emRelationshipController.dispose();
@@ -139,7 +133,7 @@ class _SignupScreenState extends State<SignupScreen> {
         name: name,
         email: credential.user?.email ?? email,
         pronouns: _pronouns,
-        ageRange: _ageRange,
+        age: _ageController.text,
         avatarIndex: _avatarIndex,
         emergencyName: _emNameController.text,
         emergencyPhone: _emPhoneController.text,
@@ -337,20 +331,21 @@ class _SignupScreenState extends State<SignupScreen> {
                     // ---------- About you ----------
                     _Section(
                       title: 'About you',
-                      note: 'Optional. Helps personalize your space.',
+                      note: 'Helps personalize your space.',
                       children: [
-                        const _Label('Pronouns'),
+                        AppTextField(
+                          label: 'Age *',
+                          hint: 'Enter your age (e.g. 22)',
+                          controller: _ageController,
+                          keyboardType: TextInputType.number,
+                          validator: Validators.ageRequired,
+                        ),
+                        const SizedBox(height: 16),
+                        const _Label('Pronouns (optional)'),
                         _ChoiceRow(
                           options: _pronounOptions,
                           selected: _pronouns,
                           onSelected: (v) => setState(() => _pronouns = v),
-                        ),
-                        const SizedBox(height: 16),
-                        const _Label('Age range'),
-                        _ChoiceRow(
-                          options: _ageOptions,
-                          selected: _ageRange,
-                          onSelected: (v) => setState(() => _ageRange = v),
                         ),
                       ],
                     ),

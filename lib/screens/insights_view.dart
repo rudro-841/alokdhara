@@ -189,9 +189,9 @@ class _InsightsViewState extends State<InsightsView> {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Preview a factual daily, weekly, monthly, or yearly '
+                      'Preview a factual daily, weekly, or monthly '
                       'summary. Nothing is shared until you choose to, and '
-                      'your journal text and notes are never included.',
+                      'your journal text is never included.',
                       style: TextStyle(
                         fontSize: 13,
                         height: 1.45,
@@ -207,7 +207,6 @@ class _InsightsViewState extends State<InsightsView> {
                           (SummaryPeriod.daily, 'Daily'),
                           (SummaryPeriod.weekly, 'Weekly'),
                           (SummaryPeriod.monthly, 'Monthly'),
-                          (SummaryPeriod.yearly, 'Yearly'),
                         ])
                           ActionChip(
                             label: Text(entry.$2),

@@ -15,13 +15,6 @@ class UserSession extends ChangeNotifier {
     'he/him',
     'they/them',
   ];
-  static const List<String> _validAgeRanges = [
-    'Prefer not to say',
-    'Under 18',
-    '18-24',
-    '25-34',
-    '35 or older',
-  ];
   static const List<String> _validTones = ['Gentle', 'Balanced', 'Direct'];
   static const Set<String> _validHelps = {
     'Breathing',
@@ -39,7 +32,7 @@ class UserSession extends ChangeNotifier {
   String _name = '';
   String _email = '';
   String _pronouns = 'Prefer not to say';
-  String _ageRange = 'Prefer not to say';
+  String _age = '';
   int _avatarIndex = 0;
 
   // Emergency contact
@@ -73,7 +66,7 @@ class UserSession extends ChangeNotifier {
   String get name => _name;
   String get email => _email;
   String get pronouns => _pronouns;
-  String get ageRange => _ageRange;
+  String get age => _age;
   int get avatarIndex => _avatarIndex;
   Color get avatarColor => avatarColors[_avatarIndex % avatarColors.length];
 
@@ -111,7 +104,7 @@ class UserSession extends ChangeNotifier {
     String? name,
     String? email,
     String? pronouns,
-    String? ageRange,
+    String? age,
     int? avatarIndex,
     String? emergencyName,
     String? emergencyPhone,
@@ -128,7 +121,7 @@ class UserSession extends ChangeNotifier {
     _name = _text(name, _name);
     _email = _text(email, _email);
     _pronouns = pronouns ?? _pronouns;
-    _ageRange = ageRange ?? _ageRange;
+    _age = _text(age, _age);
     _avatarIndex = avatarIndex ?? _avatarIndex;
     _emergencyName = _text(emergencyName, _emergencyName);
     _emergencyPhone = _text(emergencyPhone, _emergencyPhone);
@@ -162,9 +155,11 @@ class UserSession extends ChangeNotifier {
     final safePronouns = _validPronouns.contains(_pronouns)
         ? _pronouns
         : _validPronouns.first;
-    final safeAge = _validAgeRanges.contains(_ageRange)
-        ? _ageRange
-        : _validAgeRanges.first;
+    final parsedAge = int.tryParse(_age.trim());
+    final safeAge =
+        (parsedAge != null && parsedAge >= 5 && parsedAge <= 120)
+            ? '$parsedAge'
+            : '';
     final safeTone = _validTones.contains(_tone) ? _tone : _validTones.first;
     final safeLanguage = _language.trim().isEmpty ? 'English' : _language.trim();
     final safeHelps = _helpsMe.where(_validHelps.contains).toList();
@@ -173,7 +168,7 @@ class UserSession extends ChangeNotifier {
       'name': _cap(_name.trim(), 60),
       'email': _cap(_email.trim(), 254),
       'pronouns': safePronouns,
-      'ageRange': safeAge,
+      'age': safeAge,
       'avatarIndex': _avatarIndex.clamp(0, avatarColors.length - 1),
       'emergencyName': _cap(_emergencyName.trim(), 60),
       'emergencyPhone': _cap(_emergencyPhone.trim(), 30),
@@ -205,9 +200,14 @@ class UserSession extends ChangeNotifier {
     if (pronouns is String && _validPronouns.contains(pronouns)) {
       _pronouns = pronouns;
     }
-    final ageRange = data['ageRange'];
-    if (ageRange is String && _validAgeRanges.contains(ageRange)) {
-      _ageRange = ageRange;
+    final ageVal = data['age'];
+    if (ageVal is String) {
+      final parsed = int.tryParse(ageVal.trim());
+      _age = (parsed != null && parsed >= 5 && parsed <= 120) ? '$parsed' : '';
+    } else if (ageVal is int && ageVal >= 5 && ageVal <= 120) {
+      _age = '$ageVal';
+    } else {
+      _age = '';
     }
     final avatarIndex = data['avatarIndex'];
     if (avatarIndex is int &&
@@ -305,7 +305,7 @@ class UserSession extends ChangeNotifier {
     _name = '';
     _email = '';
     _pronouns = 'Prefer not to say';
-    _ageRange = 'Prefer not to say';
+    _age = '';
     _avatarIndex = 0;
     _emergencyName = '';
     _emergencyPhone = '';

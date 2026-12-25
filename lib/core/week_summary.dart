@@ -3,19 +3,29 @@ import 'user_log_database.dart';
 import 'user_session.dart';
 
 /// Time period for a care / self-reflection summary preview.
-enum SummaryPeriod { daily, weekly, monthly, yearly }
+enum SummaryPeriod { daily, weekly, monthly }
 
 /// One row inside a summary breakdown (e.g. a check-in time for Daily,
-/// a day for Weekly, a week for Monthly, or a month for Yearly).
+/// a day for Weekly, or a week for Monthly).
 class SummaryBreakdownRow {
-  const SummaryBreakdownRow({required this.label, required this.value});
+  const SummaryBreakdownRow({
+    required this.label,
+    required this.value,
+    this.moodIndex,
+    this.detail,
+    this.note,
+  });
+
   final String label;
   final String value;
+  final int? moodIndex; // 0 (Low) .. 4 (Great), or null if no check-in
+  final String? detail; // optional short count detail, e.g. '3 check-ins · 2d'
+  final String? note; // optional short mood note(s), if provided
 }
 
-/// A short, factual summary for a Daily, Weekly, Monthly, or Yearly period.
-/// It deliberately contains NO journal text, NO mood notes, and NO chat
-/// messages—only counts and mood levels.
+/// A short, factual summary for a Daily, Weekly, or Monthly period.
+/// It includes mood levels, optional short mood notes, and activity counts,
+/// and deliberately contains NO journal text and NO companion chat messages.
 class PeriodSummary {
   PeriodSummary._({
     required this.period,
@@ -52,7 +62,6 @@ class PeriodSummary {
   /// - [SummaryPeriod.daily]: the single calendar day of [anchorDate].
   /// - [SummaryPeriod.weekly]: the 7-day window ending on [anchorDate].
   /// - [SummaryPeriod.monthly]: the full calendar month containing [anchorDate].
-  /// - [SummaryPeriod.yearly]: the full calendar year containing [anchorDate].
   factory PeriodSummary.forPeriod(SummaryPeriod period, {DateTime? anchorDate}) {
     final db = UserLogDatabase.instance;
     final anchor = dateOnly(anchorDate ?? DateTime.now());
@@ -77,11 +86,6 @@ class PeriodSummary {
         totalDays = daysInMonth(anchor.year, anchor.month);
         end = DateTime(anchor.year, anchor.month, totalDays);
         break;
-      case SummaryPeriod.yearly:
-        start = DateTime(anchor.year, 1, 1);
-        end = DateTime(anchor.year, 12, 31);
-        totalDays = end.difference(start).inDays + 1;
-        break;
     }
 
     final moods = db.moodsInRange(start, totalDays);
@@ -99,6 +103,14 @@ class PeriodSummary {
     late final String breakdownTitle;
     final breakdownRows = <SummaryBreakdownRow>[];
 
+    String? joinNotes(Iterable<MoodEntry> entries) {
+      final notes = entries
+          .map((e) => e.note.trim())
+          .where((n) => n.isNotEmpty)
+          .toList();
+      return notes.isEmpty ? null : notes.join(' · ');
+    }
+
     switch (period) {
       case SummaryPeriod.daily:
         breakdownTitle = 'Check-ins today';
@@ -111,10 +123,13 @@ class PeriodSummary {
           for (final m in sorted) {
             final hh = m.time.hour.toString().padLeft(2, '0');
             final mm = m.time.minute.toString().padLeft(2, '0');
+            final trimmedNote = m.note.trim();
             breakdownRows.add(
               SummaryBreakdownRow(
                 label: '$hh:$mm',
                 value: UserLogDatabase.moodLabels[m.mood],
+                moodIndex: m.mood,
+                note: trimmedNote.isEmpty ? null : trimmedNote,
               ),
             );
           }
@@ -125,11 +140,16 @@ class PeriodSummary {
         breakdownTitle = 'Daily mood';
         for (int i = 0; i < 7; i++) {
           final day = addDays(start, i);
+          final avg = db.moodAverageOn(day);
+          final dayMoods = db.moodsInRange(day, 1)
+            ..sort((a, b) => a.time.compareTo(b.time));
           breakdownRows.add(
             SummaryBreakdownRow(
               label:
                   '${weekdayShort[day.weekday - 1]} ${day.day} ${monthShort[day.month - 1]}',
-              value: _label(db.moodAverageOn(day)),
+              value: _label(avg),
+              moodIndex: avg?.round(),
+              note: joinNotes(dayMoods),
             ),
           );
         }
@@ -143,7 +163,8 @@ class PeriodSummary {
           final rawEnd = addDays(chunkStart, 6);
           final chunkEnd = rawEnd.isAfter(end) ? end : rawEnd;
           final span = chunkEnd.difference(chunkStart).inDays + 1;
-          final chunkMoods = db.moodsInRange(chunkStart, span);
+          final chunkMoods = db.moodsInRange(chunkStart, span)
+            ..sort((a, b) => a.time.compareTo(b.time));
           final chunkAvg = chunkMoods.isEmpty
               ? null
               : chunkMoods.fold<int>(0, (sum, m) => sum + m.mood) /
@@ -151,31 +172,22 @@ class PeriodSummary {
           final chunkDays = db.checkInDaysInRange(chunkStart, span);
           final label =
               'Week $weekNum (${chunkStart.day}-${chunkEnd.day} ${monthShort[start.month - 1]})';
+          final countText =
+              '${chunkMoods.length} check-in${chunkMoods.length == 1 ? '' : 's'}';
           final value = chunkMoods.isEmpty
               ? 'no check-in'
-              : '${_label(chunkAvg)} (${chunkMoods.length} check-in${chunkMoods.length == 1 ? '' : 's'}, $chunkDays d)';
-          breakdownRows.add(SummaryBreakdownRow(label: label, value: value));
+              : '${_label(chunkAvg)} ($countText, $chunkDays d)';
+          breakdownRows.add(
+            SummaryBreakdownRow(
+              label: label,
+              value: value,
+              moodIndex: chunkAvg?.round(),
+              detail: chunkMoods.isEmpty ? null : '$countText · ${chunkDays}d',
+              note: joinNotes(chunkMoods),
+            ),
+          );
           chunkStart = addDays(chunkEnd, 1);
           weekNum++;
-        }
-        break;
-
-      case SummaryPeriod.yearly:
-        breakdownTitle = 'Monthly breakdown';
-        for (int m = 1; m <= 12; m++) {
-          final mStart = DateTime(start.year, m, 1);
-          final mDays = daysInMonth(start.year, m);
-          final mMoods = db.moodsInRange(mStart, mDays);
-          final mAvg = mMoods.isEmpty
-              ? null
-              : mMoods.fold<int>(0, (sum, e) => sum + e.mood) / mMoods.length;
-          final mLogged = db.checkInDaysInRange(mStart, mDays);
-          final value = mMoods.isEmpty
-              ? 'no check-in'
-              : '${_label(mAvg)} (${mMoods.length} check-in${mMoods.length == 1 ? '' : 's'}, $mLogged d)';
-          breakdownRows.add(
-            SummaryBreakdownRow(label: monthShort[m - 1], value: value),
-          );
         }
         break;
     }
@@ -214,8 +226,6 @@ class PeriodSummary {
         return 'Weekly summary';
       case SummaryPeriod.monthly:
         return 'Monthly summary';
-      case SummaryPeriod.yearly:
-        return 'Yearly summary';
     }
   }
 
@@ -227,8 +237,6 @@ class PeriodSummary {
         return 'weekly';
       case SummaryPeriod.monthly:
         return 'monthly';
-      case SummaryPeriod.yearly:
-        return 'yearly';
     }
   }
 
@@ -246,8 +254,6 @@ class PeriodSummary {
             '${end.day} ${monthShort[end.month - 1]} ${end.year}';
       case SummaryPeriod.monthly:
         return '${monthFull[start.month - 1]} ${start.year}';
-      case SummaryPeriod.yearly:
-        return '${start.year}';
     }
   }
 
@@ -273,7 +279,10 @@ class PeriodSummary {
       'Average mood: $averageMoodLabel',
       if (moodDistribution.isNotEmpty) 'Mood mix: $moodDistribution',
       '$breakdownTitle:',
-      for (final row in breakdownRows) '  ${row.label}: ${row.value}',
+      for (final row in breakdownRows)
+        row.note != null && row.note!.isNotEmpty
+            ? '  ${row.label}: ${row.value} — ${row.note}'
+            : '  ${row.label}: ${row.value}',
       '',
       'Breathing / meditation sessions: $sessions ($sessionMinutes min)',
       'Journal entries written: $journalEntries (text not shared)',

@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
 import '../core/app_colors.dart';
 import '../core/user_log_database.dart';
 import '../core/user_session.dart';
@@ -11,8 +12,22 @@ import '../widgets/app_text_field.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/wave_header.dart';
 
+/// Specific section to open in [EditProfileScreen].
+/// Pass `null` to show all sections at once.
+enum EditProfileSection {
+  about,
+  emergency,
+  careTeam,
+  preferences,
+  reminder,
+  language,
+  account,
+}
+
 class EditProfileScreen extends StatefulWidget {
-  const EditProfileScreen({super.key});
+  const EditProfileScreen({super.key, this.section});
+
+  final EditProfileSection? section;
 
   @override
   State<EditProfileScreen> createState() => _EditProfileScreenState();
@@ -20,8 +35,12 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   // The choices the user can pick from.
-  static const _pronounOptions = ['Prefer not to say', 'she/her', 'he/him', 'they/them'];
-  static const _ageOptions = ['Prefer not to say', 'Under 18', '18-24', '25-34', '35 or older'];
+  static const _pronounOptions = [
+    'Prefer not to say',
+    'she/her',
+    'he/him',
+    'they/them',
+  ];
   static const _toneOptions = ['Gentle', 'Balanced', 'Direct'];
   static const _toneNotes = {
     'Gentle': 'Soft, warm and patient.',
@@ -29,32 +48,69 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     'Direct': 'Clear and straight to the point.',
   };
   static const _helpOptions = [
-    'Breathing', 'Music', 'Walking', 'Journaling', 'Talking to a friend', 'Sleep'
+    'Breathing',
+    'Music',
+    'Walking',
+    'Journaling',
+    'Talking to a friend',
+    'Sleep',
   ];
+  static const _languageOptions = ['English', 'Bangla (Coming soon)'];
 
   final _formKey = GlobalKey<FormState>();
 
   // Text boxes start with the current values already filled in.
   late final _name = TextEditingController(text: userSession.name);
   late final _email = TextEditingController(text: userSession.email);
+  late final _age = TextEditingController(text: userSession.age);
   late final _emName = TextEditingController(text: userSession.emergencyName);
   late final _emPhone = TextEditingController(text: userSession.emergencyPhone);
   late final _emRelationship =
-  TextEditingController(text: userSession.emergencyRelationship);
+      TextEditingController(text: userSession.emergencyRelationship);
   late final _doctorName = TextEditingController(text: userSession.doctorName);
   late final _doctorContact =
-  TextEditingController(text: userSession.doctorContact);
+      TextEditingController(text: userSession.doctorContact);
 
   // Choices live here until the user presses Save.
   late String _pronouns = userSession.pronouns;
-  late String _ageRange = userSession.ageRange;
+  late bool _hasDoctor = userSession.doctorName.isNotEmpty ||
+      userSession.doctorContact.isNotEmpty;
   late String _tone = userSession.tone;
-  late final String _language = userSession.language;
+  late String _language = userSession.language;
   late int _avatarIndex = userSession.avatarIndex;
   late final Set<String> _helpsMe = {...userSession.helpsMe};
   late bool _reminderOn = userSession.reminderOn;
   late TimeOfDay _reminderTime = userSession.reminderTime;
   bool _saving = false;
+
+  bool _show(EditProfileSection s) =>
+      widget.section == null || widget.section == s;
+
+  String get _headerSmall {
+    return switch (widget.section) {
+      EditProfileSection.about => 'Your identity',
+      EditProfileSection.emergency => 'Someone you trust',
+      EditProfileSection.careTeam => 'Doctor or therapist',
+      EditProfileSection.preferences => 'Tailored to you',
+      EditProfileSection.reminder => 'Stay consistent',
+      EditProfileSection.language => 'App language',
+      EditProfileSection.account => 'Keep your account safe',
+      null => 'Make it yours',
+    };
+  }
+
+  String get _headerBig {
+    return switch (widget.section) {
+      EditProfileSection.about => 'Edit profile',
+      EditProfileSection.emergency => 'Emergency contact',
+      EditProfileSection.careTeam => 'Care team',
+      EditProfileSection.preferences => 'Comfort preferences',
+      EditProfileSection.reminder => 'Daily reminder',
+      EditProfileSection.language => 'Language',
+      EditProfileSection.account => 'Account & security',
+      null => 'Edit profile',
+    };
+  }
 
   @override
   void initState() {
@@ -67,6 +123,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void dispose() {
     _name.dispose();
     _email.dispose();
+    _age.dispose();
     _emName.dispose();
     _emPhone.dispose();
     _emRelationship.dispose();
@@ -86,29 +143,37 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     setState(() => _saving = true);
 
-    try {
-      // Keep Firebase Auth's displayName synced so it persists across restarts.
-      await AuthService.instance.updateDisplayName(_name.text);
-    } catch (_) {
-      // Still save local session changes even if offline.
+    if (_show(EditProfileSection.about)) {
+      try {
+        // Keep Firebase Auth's displayName synced so it persists across restarts.
+        await AuthService.instance.updateDisplayName(_name.text);
+      } catch (_) {
+        // Still save local session changes even if offline.
+      }
     }
 
-    // Update local session immediately so all screens reflect the changes.
+    // Update only the fields belonging to the active section (or all if null).
     userSession.update(
-      name: _name.text,
-      pronouns: _pronouns,
-      ageRange: _ageRange,
-      avatarIndex: _avatarIndex,
-      emergencyName: _emName.text,
-      emergencyPhone: _emPhone.text,
-      emergencyRelationship: _emRelationship.text,
-      doctorName: _doctorName.text,
-      doctorContact: _doctorContact.text,
-      language: _language,
-      tone: _tone,
-      helpsMe: _helpsMe,
-      reminderOn: _reminderOn,
-      reminderTime: _reminderTime,
+      name: _show(EditProfileSection.about) ? _name.text : null,
+      pronouns: _show(EditProfileSection.about) ? _pronouns : null,
+      age: _show(EditProfileSection.about) ? _age.text : null,
+      avatarIndex: _show(EditProfileSection.about) ? _avatarIndex : null,
+      emergencyName: _show(EditProfileSection.emergency) ? _emName.text : null,
+      emergencyPhone:
+          _show(EditProfileSection.emergency) ? _emPhone.text : null,
+      emergencyRelationship:
+          _show(EditProfileSection.emergency) ? _emRelationship.text : null,
+      doctorName: _show(EditProfileSection.careTeam)
+          ? (_hasDoctor ? _doctorName.text : '')
+          : null,
+      doctorContact: _show(EditProfileSection.careTeam)
+          ? (_hasDoctor ? _doctorContact.text : '')
+          : null,
+      language: _show(EditProfileSection.language) ? _language : null,
+      tone: _show(EditProfileSection.preferences) ? _tone : null,
+      helpsMe: _show(EditProfileSection.preferences) ? _helpsMe : null,
+      reminderOn: _show(EditProfileSection.reminder) ? _reminderOn : null,
+      reminderTime: _show(EditProfileSection.reminder) ? _reminderTime : null,
     );
 
     var cloudSaved = true;
@@ -125,7 +190,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       SnackBar(
         content: Text(
           cloudSaved
-              ? 'Profile updated'
+              ? 'Changes saved'
               : 'Saved locally. Cloud sync will retry when online.',
         ),
       ),
@@ -167,8 +232,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final typedName = _name.text.trim();
-    final initial =
-    (typedName.isEmpty ? 'Friend' : typedName).characters.first.toUpperCase();
+    final initial = (typedName.isEmpty ? 'Friend' : typedName)
+        .characters
+        .first
+        .toUpperCase();
+    final showSaveBar = widget.section != EditProfileSection.account;
 
     return Scaffold(
       body: SingleChildScrollView(
@@ -183,7 +251,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     icon: const Icon(Icons.arrow_back, color: Colors.white),
                   ),
                   const SizedBox(width: 4),
-                  const HeaderText(small: 'Make it yours', big: 'Edit profile'),
+                  Expanded(
+                    child: HeaderText(small: _headerSmall, big: _headerBig),
+                  ),
                 ],
               ),
             ),
@@ -193,261 +263,354 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 key: _formKey,
                 child: Column(
                   children: [
-                    // ---------- Avatar ----------
-                    _Section(
-                      title: 'Your avatar',
-                      children: [
-                        Center(
-                          child: CircleAvatar(
-                            radius: 36,
-                            backgroundColor:
-                            UserSession.avatarColors[_avatarIndex],
-                            child: Text(initial,
+                    // ---------- Avatar & About you ----------
+                    if (_show(EditProfileSection.about)) ...[
+                      _Section(
+                        title: 'Your avatar',
+                        children: [
+                          Center(
+                            child: CircleAvatar(
+                              radius: 36,
+                              backgroundColor:
+                                  UserSession.avatarColors[_avatarIndex],
+                              child: Text(
+                                initial,
                                 style: const TextStyle(
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.primaryDark)),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: List.generate(
-                            UserSession.avatarColors.length,
-                                (i) {
-                              final selected = i == _avatarIndex;
-                              return Semantics(
-                                button: true,
-                                selected: selected,
-                                label: 'Avatar color ${i + 1}',
-                                excludeSemantics: true,
-                                child: InkResponse(
-                                  onTap: () => setState(() => _avatarIndex = i),
-                                  child: Container(
-                                    width: 44,
-                                    height: 44,
-                                    decoration: BoxDecoration(
-                                      color: UserSession.avatarColors[i],
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: selected
-                                            ? AppColors.primary
-                                            : Colors.transparent,
-                                        width: 2.5,
-                                      ),
-                                    ),
-                                    child: selected
-                                        ? const Icon(Icons.check,
-                                        size: 20,
-                                        color: AppColors.primaryDark)
-                                        : null,
-                                  ),
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primaryDark,
                                 ),
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    // ---------- About you ----------
-                    _Section(
-                      title: 'About you',
-                      children: [
-                        AppTextField(
-                          label: 'Name or nickname',
-                          hint: 'What should we call you?',
-                          controller: _name,
-                          validator: Validators.name,
-                        ),
-                        const SizedBox(height: 14),
-                        AppTextField(
-                          label: 'Email',
-                          hint: 'you@example.com',
-                          controller: _email,
-                          readOnly: true,
-                          keyboardType: TextInputType.emailAddress,
-                        ),
-                        const SizedBox(height: 16),
-                        const _Label('Pronouns (optional)'),
-                        _ChoiceRow(
-                          options: _pronounOptions,
-                          selected: _pronouns,
-                          onSelected: (v) => setState(() => _pronouns = v),
-                        ),
-                        const SizedBox(height: 16),
-                        const _Label('Age range (optional)'),
-                        _ChoiceRow(
-                          options: _ageOptions,
-                          selected: _ageRange,
-                          onSelected: (v) => setState(() => _ageRange = v),
-                        ),
-                      ],
-                    ),
-
-                    // ---------- Emergency contact ----------
-                    _Section(
-                      title: 'Emergency contact',
-                      note: 'Someone you trust. They are the person the '
-                          '"Get help" button offers to call.',
-                      children: [
-                        AppTextField(
-                          label: 'Contact name',
-                          hint: 'Who should we call?',
-                          controller: _emName,
-                          validator: (v) {
-                            if (_emPhone.text.trim().isNotEmpty &&
-                                (v == null || v.trim().isEmpty)) {
-                              return 'Add the contact name';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        AppTextField(
-                          label: 'Phone number',
-                          hint: '+880 1XXX XXXXXX',
-                          controller: _emPhone,
-                          keyboardType: TextInputType.phone,
-                          validator: (v) {
-                            if (_emName.text.trim().isNotEmpty &&
-                                (v == null || v.trim().isEmpty)) {
-                              return 'Add a phone number for this contact';
-                            }
-                            return Validators.phoneOptional(v);
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        AppTextField(
-                          label: 'Relationship',
-                          hint: 'For example: sister, friend',
-                          controller: _emRelationship,
-                        ),
-                      ],
-                    ),
-
-                    // ---------- Care team ----------
-                    _Section(
-                      title: 'Care team',
-                      note: 'Optional. Your doctor or therapist.',
-                      children: [
-                        AppTextField(
-                          label: 'Name',
-                          hint: 'Doctor or therapist',
-                          controller: _doctorName,
-                        ),
-                        const SizedBox(height: 14),
-                        AppTextField(
-                          label: 'Email or phone',
-                          hint: 'How to reach them',
-                          controller: _doctorContact,
-                        ),
-                      ],
-                    ),
-
-                    // ---------- Preferences ----------
-                    _Section(
-                      title: 'Preferences',
-                      children: [
-
-                        const _Label('How should your companion talk to you?'),
-                        _ChoiceRow(
-                          options: _toneOptions,
-                          selected: _tone,
-                          onSelected: (v) => setState(() => _tone = v),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text(_toneNotes[_tone] ?? '',
-                              style: const TextStyle(
-                                  fontSize: 13, color: AppColors.textMuted)),
-                        ),
-                        const SizedBox(height: 16),
-                        const _Label('What helps me (pick any)'),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: _helpOptions.map((option) {
-                            final on = _helpsMe.contains(option);
-                            return FilterChip(
-                              label: Text(option),
-                              selected: on,
-                              showCheckmark: false,
-                              backgroundColor: Colors.white,
-                              selectedColor: AppColors.primary,
-                              labelStyle: TextStyle(
-                                  color: on ? Colors.white : AppColors.textDark),
-                              side: BorderSide(
-                                  color: on
-                                      ? AppColors.primary
-                                      : const Color(0xFFCDBDEB)),
-                              onSelected: (v) => setState(
-                                      () => v ? _helpsMe.add(option) : _helpsMe.remove(option)),
-                            );
-                          }).toList(),
-                        ),
-                        const SizedBox(height: 8),
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Daily check-in reminder'),
-                          subtitle: const Text(
-                              'Reminders start working once notifications are set up.',
-                              style: TextStyle(fontSize: 12)),
-                          value: _reminderOn,
-                          onChanged: (v) => setState(() => _reminderOn = v),
-                        ),
-                        if (_reminderOn)
-                          PrimaryButton(
-                            label: 'Time: ${_reminderTime.format(context)}',
-                            icon: Icons.access_time,
-                            outlined: true,
-                            onPressed: _pickTime,
-                          ),
-                      ],
-                    ),
-
-                    // ---------- Account ----------
-                    _Section(
-                      title: 'Account',
-                      children: [
-                        PrimaryButton(
-                          label: 'Change password',
-                          icon: Icons.lock_outline,
-                          outlined: true,
-                          onPressed: _openChangePassword,
-                        ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          height: 52,
-                          child: OutlinedButton.icon(
-                            onPressed: _confirmDelete,
-                            icon: const Icon(Icons.delete_outline),
-                            label: const Text('Delete my account',
-                                style: TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.w500)),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.danger,
-                              side: const BorderSide(
-                                  color: AppColors.danger, width: 1.5),
-                              shape: const StadiumBorder(),
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                          const SizedBox(height: 14),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: List.generate(
+                              UserSession.avatarColors.length,
+                              (i) {
+                                final selected = i == _avatarIndex;
+                                return Semantics(
+                                  button: true,
+                                  selected: selected,
+                                  label: 'Avatar color ${i + 1}',
+                                  excludeSemantics: true,
+                                  child: InkResponse(
+                                    onTap: () =>
+                                        setState(() => _avatarIndex = i),
+                                    child: Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        color: UserSession.avatarColors[i],
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: selected
+                                              ? AppColors.primary
+                                              : Colors.transparent,
+                                          width: 2.5,
+                                        ),
+                                      ),
+                                      child: selected
+                                          ? const Icon(
+                                              Icons.check,
+                                              size: 20,
+                                              color: AppColors.primaryDark,
+                                            )
+                                          : null,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      _Section(
+                        title: 'About you',
+                        children: [
+                          AppTextField(
+                            label: 'Name or nickname',
+                            hint: 'What should we call you?',
+                            controller: _name,
+                            validator: Validators.name,
+                          ),
+                          const SizedBox(height: 14),
+                          AppTextField(
+                            label: 'Email',
+                            hint: 'you@example.com',
+                            controller: _email,
+                            readOnly: true,
+                            keyboardType: TextInputType.emailAddress,
+                          ),
+                          const SizedBox(height: 14),
+                          AppTextField(
+                            label: 'Age',
+                            hint: 'Enter your age (e.g. 22)',
+                            controller: _age,
+                            keyboardType: TextInputType.number,
+                            validator: Validators.ageOptional,
+                          ),
+                          const SizedBox(height: 16),
+                          const _Label('Pronouns (optional)'),
+                          _ChoiceRow(
+                            options: _pronounOptions,
+                            selected: _pronouns,
+                            onSelected: (v) => setState(() => _pronouns = v),
+                          ),
+                        ],
+                      ),
+                    ],
 
-                    if (_saving)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 12),
-                        child: CircularProgressIndicator(),
-                      )
-                    else
-                      PrimaryButton(label: 'Save changes', onPressed: _save),
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: _saving ? null : () => Navigator.pop(context),
-                      child: const Text('Cancel'),
-                    ),
+                    // ---------- Emergency contact ----------
+                    if (_show(EditProfileSection.emergency))
+                      _Section(
+                        title: 'Emergency contact',
+                        note: 'Someone you trust. They are the person the '
+                            '"Get help" button offers to call.',
+                        children: [
+                          AppTextField(
+                            label: 'Contact name *',
+                            hint: 'Who should we call?',
+                            controller: _emName,
+                            validator: (v) => Validators.required(
+                              v,
+                              'Please enter an emergency contact name',
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          AppTextField(
+                            label: 'Phone number *',
+                            hint: '+880 1XXX XXXXXX',
+                            controller: _emPhone,
+                            keyboardType: TextInputType.phone,
+                            validator: Validators.phoneRequired,
+                          ),
+                          const SizedBox(height: 14),
+                          AppTextField(
+                            label: 'Relationship *',
+                            hint: 'For example: mother, sister, friend',
+                            controller: _emRelationship,
+                            validator: (v) => Validators.required(
+                              v,
+                              'Please enter your relationship with this contact',
+                            ),
+                          ),
+                        ],
+                      ),
+
+                    // ---------- Care team ----------
+                    if (_show(EditProfileSection.careTeam))
+                      _Section(
+                        title: 'Care team',
+                        note:
+                            'Optional. Let us know if you see a doctor or therapist.',
+                        children: [
+                          const _Label('Do you have a doctor or therapist?'),
+                          _ChoiceRow(
+                            options: const ['No', 'Yes'],
+                            selected: _hasDoctor ? 'Yes' : 'No',
+                            onSelected: (v) => setState(() {
+                              _hasDoctor = v == 'Yes';
+                              if (!_hasDoctor) {
+                                _doctorName.clear();
+                                _doctorContact.clear();
+                              }
+                            }),
+                          ),
+                          if (_hasDoctor) ...[
+                            const SizedBox(height: 16),
+                            AppTextField(
+                              label: 'Doctor or therapist name *',
+                              hint: 'Dr. Name',
+                              controller: _doctorName,
+                              validator: (v) => Validators.required(
+                                v,
+                                'Please enter your doctor or therapist name',
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            AppTextField(
+                              label: 'Email or phone *',
+                              hint: 'How to reach them',
+                              controller: _doctorContact,
+                              validator: (v) => Validators.required(
+                                v,
+                                'Please enter your doctor\'s email or phone',
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+
+                    // ---------- Preferences ----------
+                    if (_show(EditProfileSection.preferences))
+                      _Section(
+                        title: 'Comfort preferences',
+                        children: [
+                          const _Label(
+                              'How should your companion talk to you?'),
+                          _ChoiceRow(
+                            options: _toneOptions,
+                            selected: _tone,
+                            onSelected: (v) => setState(() => _tone = v),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              _toneNotes[_tone] ?? '',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          const _Label('What helps me (pick any)'),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: _helpOptions.map((option) {
+                              final on = _helpsMe.contains(option);
+                              return FilterChip(
+                                label: Text(option),
+                                selected: on,
+                                showCheckmark: false,
+                                backgroundColor: Colors.white,
+                                selectedColor: AppColors.primary,
+                                labelStyle: TextStyle(
+                                  color: on ? Colors.white : AppColors.textDark,
+                                ),
+                                side: BorderSide(
+                                  color: on
+                                      ? AppColors.primary
+                                      : const Color(0xFFCDBDEB),
+                                ),
+                                onSelected: (v) => setState(
+                                  () => v
+                                      ? _helpsMe.add(option)
+                                      : _helpsMe.remove(option),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
+
+                    // ---------- Daily reminder ----------
+                    if (_show(EditProfileSection.reminder))
+                      _Section(
+                        title: 'Daily check-in reminder',
+                        note:
+                            'Pick a calm time of day to check in with yourself.',
+                        children: [
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Enable daily reminder'),
+                            subtitle: const Text(
+                              'Reminders start working once notifications are set up.',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                            value: _reminderOn,
+                            onChanged: (v) => setState(() => _reminderOn = v),
+                          ),
+                          if (_reminderOn) ...[
+                            const SizedBox(height: 8),
+                            PrimaryButton(
+                              label: 'Time: ${_reminderTime.format(context)}',
+                              icon: Icons.access_time,
+                              outlined: true,
+                              onPressed: _pickTime,
+                            ),
+                          ],
+                        ],
+                      ),
+
+                    // ---------- Language ----------
+                    if (_show(EditProfileSection.language))
+                      _Section(
+                        title: 'Language',
+                        note:
+                            'Choose your preferred language for the app interface.',
+                        children: [
+                          _ChoiceRow(
+                            options: _languageOptions,
+                            selected: _language == 'English'
+                                ? 'English'
+                                : 'Bangla (Coming soon)',
+                            onSelected: (v) => setState(() {
+                              _language = v == 'English' ? 'English' : 'Bangla';
+                            }),
+                          ),
+                          if (_language != 'English')
+                            const Padding(
+                              padding: EdgeInsets.only(top: 10),
+                              child: Text(
+                                'Full Bangla translation is coming soon. Your '
+                                'preference will be saved now.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+
+                    // ---------- Account & security ----------
+                    if (_show(EditProfileSection.account))
+                      _Section(
+                        title: 'Account & security',
+                        note:
+                            'Manage your password or permanently delete your account.',
+                        children: [
+                          PrimaryButton(
+                            label: 'Change password',
+                            icon: Icons.lock_outline,
+                            outlined: true,
+                            onPressed: _openChangePassword,
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 52,
+                            child: OutlinedButton.icon(
+                              onPressed: _confirmDelete,
+                              icon: const Icon(Icons.delete_outline),
+                              label: const Text(
+                                'Delete my account',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.danger,
+                                side: const BorderSide(
+                                  color: AppColors.danger,
+                                  width: 1.5,
+                                ),
+                                shape: const StadiumBorder(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                    if (showSaveBar) ...[
+                      if (_saving)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: CircularProgressIndicator(),
+                        )
+                      else
+                        PrimaryButton(label: 'Save changes', onPressed: _save),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: _saving ? null : () => Navigator.pop(context),
+                        child: const Text('Cancel'),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -481,14 +644,21 @@ class _Section extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title,
-                  style:
-                  const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              Text(
+                title,
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
               if (note != null) ...[
                 const SizedBox(height: 4),
-                Text(note!,
-                    style: const TextStyle(
-                        fontSize: 13, height: 1.4, color: AppColors.textMuted)),
+                Text(
+                  note!,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
+                    color: AppColors.textMuted,
+                  ),
+                ),
               ],
               const SizedBox(height: 12),
               ...children,
@@ -508,8 +678,10 @@ class _Label extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Text(text,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+      ),
     );
   }
 }
@@ -541,7 +713,8 @@ class _ChoiceRow extends StatelessWidget {
           selectedColor: AppColors.primary,
           labelStyle: TextStyle(color: on ? Colors.white : AppColors.textDark),
           side: BorderSide(
-              color: on ? AppColors.primary : const Color(0xFFCDBDEB)),
+            color: on ? AppColors.primary : const Color(0xFFCDBDEB),
+          ),
           onSelected: (_) => onSelected(option),
         );
       }).toList(),
@@ -620,7 +793,11 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
     return Padding(
       // Keeps the form above the keyboard.
       padding: EdgeInsets.fromLTRB(
-          20, 24, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+        20,
+        24,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
       child: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -628,8 +805,10 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Change password',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              const Text(
+                'Change password',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 16),
               AppTextField(
                 label: 'Current password',
@@ -713,8 +892,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
     try {
       await AuthService.instance.deleteAccount(
         currentPassword: _password.text,
-        beforeDelete: (uid) =>
-            FirestoreService.instance.deleteAllUserData(uid),
+        beforeDelete: (uid) => FirestoreService.instance.deleteAllUserData(uid),
       );
 
       if (!mounted) return;
@@ -752,7 +930,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
           children: [
             const Text(
               'This permanently deletes your Alokdhara account and clears your '
-              'local data. Enter your password to confirm.',
+              'data. Enter your password to confirm.',
             ),
             const SizedBox(height: 14),
             AppTextField(

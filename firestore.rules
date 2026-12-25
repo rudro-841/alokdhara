@@ -14,7 +14,7 @@ rules_version = '2';
 //   - name: string (required, 0..60 chars)
 //   - email: string (required, 0..254 chars, empty or valid email)
 //   - pronouns: string (required, enum: 'Prefer not to say' | 'she/her' | 'he/him' | 'they/them')
-//   - ageRange: string (required, enum: 'Prefer not to say' | 'Under 18' | '18-24' | '25-34' | '35 or older')
+//   - age: string (required, '' or integer age 1..999)
 //   - avatarIndex: int (required, 0..5)
 //   - emergencyName: string (required, 0..60 chars)
 //   - emergencyPhone: string (required, 0..30 chars)
@@ -130,7 +130,7 @@ service cloud.firestore {
         'name',
         'email',
         'pronouns',
-        'ageRange',
+        'age',
         'avatarIndex',
         'emergencyName',
         'emergencyPhone',
@@ -152,13 +152,6 @@ service cloud.firestore {
         'he/him',
         'they/them'
       ];
-      let validAges = [
-        'Prefer not to say',
-        'Under 18',
-        '18-24',
-        '25-34',
-        '35 or older'
-      ];
       let validTones = ['Gentle', 'Balanced', 'Direct'];
       let validHelps = [
         'Breathing',
@@ -175,7 +168,7 @@ service cloud.firestore {
              data.name is string && data.name.size() <= 60 &&
              data.email is string && (data.email == '' || isValidEmail(data.email)) &&
              data.pronouns is string && data.pronouns in validPronouns &&
-             data.ageRange is string && data.ageRange in validAges &&
+             data.age is string && data.age.size() <= 3 && (data.age == '' || data.age.matches('^[1-9][0-9]{0,2}$')) &&
              data.avatarIndex is int && data.avatarIndex >= 0 && data.avatarIndex < 6 &&
              data.emergencyName is string && data.emergencyName.size() <= 60 &&
              data.emergencyPhone is string && data.emergencyPhone.size() <= 30 &&
