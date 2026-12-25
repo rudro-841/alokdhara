@@ -10,6 +10,7 @@ class AppTextField extends StatefulWidget {
     required this.hint,
     required this.controller,
     this.isPassword = false,
+    this.readOnly = false,
     this.keyboardType = TextInputType.text,
     this.validator,
   });
@@ -18,6 +19,7 @@ class AppTextField extends StatefulWidget {
   final String hint;
   final TextEditingController controller; // lets us read what the user typed
   final bool isPassword;
+  final bool readOnly;
   final TextInputType keyboardType;
   final String? Function(String?)? validator;
 
@@ -45,12 +47,16 @@ class _AppTextFieldState extends State<AppTextField> {
         TextFormField(
           controller: widget.controller,
           obscureText: _hidden,
+          readOnly: widget.readOnly,
           keyboardType: widget.keyboardType,
           validator: widget.validator,
+          style: widget.readOnly
+              ? const TextStyle(color: AppColors.textMuted)
+              : null,
           decoration: InputDecoration(
             hintText: widget.hint,
             filled: true,
-            fillColor: Colors.white,
+            fillColor: widget.readOnly ? AppColors.background : Colors.white,
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             border: _border(const Color(0xFFCDBDEB)),

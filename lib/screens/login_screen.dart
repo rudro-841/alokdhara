@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
 import '../core/app_colors.dart';
+import '../core/user_log_database.dart';
 import '../core/validators.dart';
+import '../core/user_session.dart';
+import '../services/auth_service.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/primary_button.dart';
-import '../core/user_session.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -14,12 +18,13 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  // The key lets us ask the Form: "is everything valid?"
   final _formKey = GlobalKey<FormState>();
+
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  // Controllers must be cleaned up when the screen disappears.
+  bool _isLoading = false;
+
   @override
   void dispose() {
     _emailController.dispose();
@@ -27,12 +32,118 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
-    if (_formKey.currentState!.validate()) {
-      // No database yet, so any valid-looking input is accepted.
-      // pushReplacementNamed removes the login screen so "back" won't return here.
-      userSession.update(email: _emailController.text);
-      Navigator.pushReplacementNamed(context, '/home');
+  Future<void> _submit() async {
+    if (_isLoading) return;
+
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      // Authenticate using Firebase.
+      final credential = await AuthService.instance.login(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+      );
+
+      if (!mounted) return;
+
+      final user = credential.user;
+      if (user != null) {
+        userSession.bindToUser(
+          user.uid,
+          authName: user.displayName,
+          authEmail: user.email ?? _emailController.text.trim(),
+        );
+        UserLogDatabase.instance.bindToUser(user.uid);
+      } else {
+        userSession.syncFromAuth(email: _emailController.text.trim());
+      }
+
+      // Clear the auth stack so Back cannot return to Login/Welcome.
+      Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      final message = AuthService.friendlyErrorMessage(
+        e,
+        fallback: 'Login failed. Please try again.',
+      );
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Something went wrong. Please try again.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _forgotPassword() async {
+    final email = _emailController.text.trim();
+
+    if (email.isEmpty || Validators.email(email) != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter a valid email address first.'),
+        ),
+      );
+      return;
+    }
+
+    try {
+      await AuthService.instance.resetPassword(email);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'If an account exists for this email, '
+            'a password reset link will be sent.',
+          ),
+        ),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AuthService.friendlyErrorMessage(
+              e,
+              fallback: 'Unable to send reset email. Please try again later.',
+            ),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Something went wrong. Try again.'),
+        ),
+      );
     }
   }
 
@@ -47,14 +158,20 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 8),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 28,
+              vertical: 8,
+            ),
             child: Form(
               key: _formKey,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const BrandHeader(compact: true),
+
                   const SizedBox(height: 32),
+
+                  // Email field
                   AppTextField(
                     label: 'Email',
                     hint: 'you@example.com',
@@ -62,33 +179,63 @@ class _LoginScreenState extends State<LoginScreen> {
                     keyboardType: TextInputType.emailAddress,
                     validator: Validators.email,
                   ),
+
                   const SizedBox(height: 14),
+
+                  // Password field
                   AppTextField(
                     label: 'Password',
                     hint: 'Your password',
                     controller: _passwordController,
                     isPassword: true,
-                    validator: (v) =>
-                        Validators.required(v, 'Please enter your password'),
+                    validator: (v) => Validators.required(
+                      v,
+                      'Please enter your password',
+                    ),
                   ),
+
+                  // Forgot password
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: () {}, // TODO: forgot-password screen
+                      onPressed: _isLoading ? null : _forgotPassword,
                       child: const Text('Forgot password?'),
                     ),
                   ),
+
                   const SizedBox(height: 8),
-                  PrimaryButton(label: 'Log In', onPressed: _submit),
+
+                  // Login button
+                  if (_isLoading)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: CircularProgressIndicator(),
+                    )
+                  else
+                    PrimaryButton(
+                      label: 'Log In',
+                      onPressed: _submit,
+                    ),
+
                   const SizedBox(height: 12),
+
+                  // Signup navigation
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text('Not registered yet?',
-                          style: TextStyle(color: AppColors.textMuted)),
+                      const Text(
+                        'Not registered yet?',
+                        style: TextStyle(
+                          color: AppColors.textMuted,
+                        ),
+                      ),
                       TextButton(
-                        onPressed: () =>
-                            Navigator.pushReplacementNamed(context, '/signup'),
+                        onPressed: _isLoading
+                            ? null
+                            : () => Navigator.pushReplacementNamed(
+                          context,
+                          '/signup',
+                        ),
                         child: const Text('Sign Up'),
                       ),
                     ],

@@ -39,4 +39,13 @@ class Validators {
     }
     return null;
   }
+
+  /// A required phone number: must be non-empty and look like a real number
+  /// (6 to 15 digits).
+  static String? phoneRequired(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Please enter a phone number';
+    }
+    return phoneOptional(value);
+  }
 }

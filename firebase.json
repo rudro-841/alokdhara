@@ -1,0 +1,25 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "alokdhara-mentalhealth",
+          "appId": "1:77261801381:android:d60d10446ffc9e41cd4a4c",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "alokdhara-mentalhealth",
+          "configurations": {
+            "android": "1:77261801381:android:d60d10446ffc9e41cd4a4c"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}

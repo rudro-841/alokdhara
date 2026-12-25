@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
+import '../core/user_log_database.dart';
 import '../core/user_session.dart';
+import '../services/auth_service.dart';
 import '../widgets/app_card.dart';
 import '../widgets/primary_button.dart';
-import '../core/user_log_database.dart';
+import 'backup_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -13,14 +15,30 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  bool _shareMoodLogs = true;
-
   void _comingSoon(String what) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text('$what is coming soon')));
   }
 
   void _openEdit() => Navigator.pushNamed(context, '/edit-profile');
+
+  Future<void> _logout() async {
+    try {
+      await AuthService.instance.logout();
+      userSession.clear(); // forget everything
+      UserLogDatabase.instance.clear(); // also forget moods, journals, sessions
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not log out. Please try again.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -128,8 +146,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 style: TextStyle(fontSize: 15)),
                           ),
                           Switch(
-                            value: _shareMoodLogs,
-                            onChanged: (v) => setState(() => _shareMoodLogs = v),
+                            value: userSession.shareMoodLogs,
+                            onChanged: (v) {
+                              userSession.update(shareMoodLogs: v);
+                              userSession.saveToCloud().catchError((Object e) {
+                                debugPrint(
+                                    'Failed to save shareMoodLogs setting: $e');
+                              });
+                            },
                           ),
                         ],
                       ),
@@ -186,18 +210,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               : 'Off',
                           _openEdit),
                       const Divider(height: 1, color: AppColors.border),
-                      _SettingsRow(Icons.lock_outline, 'Privacy & data', '',
-                              () => _comingSoon('Privacy & data')),
+                      _SettingsRow(
+                        Icons.cloud_done_outlined,
+                        'Backup & data',
+                        '',
+                        () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const BackupScreen(),
+                          ),
+                        ),
+                      ),
                       const Divider(height: 1, color: AppColors.border),
                       _SettingsRow(Icons.language, 'Language',
                           userSession.language, _openEdit),
                       const Divider(height: 1, color: AppColors.border),
-                      _SettingsRow(Icons.logout, 'Log out', '', () {
-                        userSession.clear(); // forget everything
-                        UserLogDatabase.instance.clear(); // also forget moods, journals, sessions
-                        Navigator.pushNamedAndRemoveUntil(
-                            context, '/', (route) => false);
-                      }),
+                      _SettingsRow(Icons.logout, 'Log out', '', _logout),
                     ],
                   ),
                 ),

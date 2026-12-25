@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "77261801381",
+    "project_id": "alokdhara-mentalhealth",
+    "storage_bucket": "alokdhara-mentalhealth.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:77261801381:android:d60d10446ffc9e41cd4a4c",
+        "android_client_info": {
+          "package_name": "com.example.alokdhara"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCDBELXMnNly8egmF00z5lLhyQA1bLOAPA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

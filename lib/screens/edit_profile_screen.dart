@@ -1,12 +1,15 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
+import '../core/user_log_database.dart';
 import '../core/user_session.dart';
 import '../core/validators.dart';
+import '../services/auth_service.dart';
+import '../services/firestore_service.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/wave_header.dart';
-import '../core/user_log_database.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -46,11 +49,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late String _pronouns = userSession.pronouns;
   late String _ageRange = userSession.ageRange;
   late String _tone = userSession.tone;
-  late String _language = userSession.language;
+  late final String _language = userSession.language;
   late int _avatarIndex = userSession.avatarIndex;
   late final Set<String> _helpsMe = {...userSession.helpsMe};
   late bool _reminderOn = userSession.reminderOn;
   late TimeOfDay _reminderTime = userSession.reminderTime;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -71,17 +75,27 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
+    if (_saving) return;
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please fix the highlighted fields')),
       );
       return;
     }
-    // This one call updates every screen that reads the session.
+
+    setState(() => _saving = true);
+
+    try {
+      // Keep Firebase Auth's displayName synced so it persists across restarts.
+      await AuthService.instance.updateDisplayName(_name.text);
+    } catch (_) {
+      // Still save local session changes even if offline.
+    }
+
+    // Update local session immediately so all screens reflect the changes.
     userSession.update(
       name: _name.text,
-      email: _email.text,
       pronouns: _pronouns,
       ageRange: _ageRange,
       avatarIndex: _avatarIndex,
@@ -96,14 +110,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       reminderOn: _reminderOn,
       reminderTime: _reminderTime,
     );
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Profile updated')));
+
+    var cloudSaved = true;
+    try {
+      await userSession.saveToCloud();
+    } catch (e) {
+      cloudSaved = false;
+      debugPrint('Failed to save profile to Firestore: $e');
+    }
+
+    if (!mounted) return;
+    setState(() => _saving = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          cloudSaved
+              ? 'Profile updated'
+              : 'Saved locally. Cloud sync will retry when online.',
+        ),
+      ),
+    );
     Navigator.pop(context);
   }
 
   Future<void> _pickTime() async {
     final picked =
-    await showTimePicker(context: context, initialTime: _reminderTime);
+        await showTimePicker(context: context, initialTime: _reminderTime);
     if (picked != null) setState(() => _reminderTime = picked);
   }
 
@@ -120,26 +152,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _confirmDelete() async {
-    final confirmed = await showDialog<bool>(
+    final deleted = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete your account?'),
-        content: const Text(
-          'This clears your profile in the app. Deleting your data on the '
-              'server will be added when the database is connected.',
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Delete',
-                  style: TextStyle(color: AppColors.danger))),
-        ],
-      ),
+      barrierDismissible: false,
+      builder: (_) => const _DeleteAccountDialog(),
     );
-    if (confirmed == true && mounted) {
+    if (deleted == true && mounted) {
       userSession.clear();
       UserLogDatabase.instance.clear(); // delete the mood and journal data too
       Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
@@ -247,8 +265,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           label: 'Email',
                           hint: 'you@example.com',
                           controller: _email,
+                          readOnly: true,
                           keyboardType: TextInputType.emailAddress,
-                          validator: Validators.email,
                         ),
                         const SizedBox(height: 16),
                         const _Label('Pronouns (optional)'),
@@ -418,10 +436,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ],
                     ),
 
-                    PrimaryButton(label: 'Save changes', onPressed: _save),
+                    if (_saving)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: CircularProgressIndicator(),
+                      )
+                    else
+                      PrimaryButton(label: 'Save changes', onPressed: _save),
                     const SizedBox(height: 8),
                     TextButton(
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: _saving ? null : () => Navigator.pop(context),
                       child: const Text('Cancel'),
                     ),
                   ],
@@ -525,7 +549,7 @@ class _ChoiceRow extends StatelessWidget {
   }
 }
 
-/// The pop-up form for changing the password (demo only for now).
+/// The pop-up form for changing the Firebase Auth password.
 class _ChangePasswordSheet extends StatefulWidget {
   const _ChangePasswordSheet();
 
@@ -538,6 +562,8 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
   final _current = TextEditingController();
   final _new = TextEditingController();
   final _confirm = TextEditingController();
+  bool _isLoading = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -547,12 +573,46 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
-    final messenger = ScaffoldMessenger.of(context);
-    Navigator.pop(context);
-    messenger.showSnackBar(const SnackBar(
-        content: Text('Password changed (demo only, no database yet)')));
+
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      await AuthService.instance.changePassword(
+        currentPassword: _current.text,
+        newPassword: _new.text,
+      );
+
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.pop(context);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Password updated')),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = AuthService.friendlyErrorMessage(
+          e,
+          isReauth: true,
+          fallback: 'Could not update password. Please try again.',
+        );
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Something went wrong. Please try again.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   @override
@@ -594,14 +654,148 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
                 controller: _confirm,
                 isPassword: true,
                 validator: (v) =>
-                v != _new.text ? 'Passwords do not match' : null,
+                    v != _new.text ? 'Passwords do not match' : null,
               ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _error!,
+                  style: const TextStyle(color: AppColors.danger, fontSize: 13),
+                ),
+              ],
               const SizedBox(height: 20),
-              PrimaryButton(label: 'Update password', onPressed: _submit),
+              if (_isLoading)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: CircularProgressIndicator(),
+                  ),
+                )
+              else
+                PrimaryButton(label: 'Update password', onPressed: _submit),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Confirmation dialog that re-authenticates and deletes the Firebase account.
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _password = TextEditingController();
+  bool _isLoading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete() async {
+    if (_isLoading) return;
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      await AuthService.instance.deleteAccount(
+        currentPassword: _password.text,
+        beforeDelete: (uid) =>
+            FirestoreService.instance.deleteAllUserData(uid),
+      );
+
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = AuthService.friendlyErrorMessage(
+          e,
+          isReauth: true,
+          fallback: 'Could not delete account. Please try again.',
+        );
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Something went wrong. Please try again.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Delete your account?'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'This permanently deletes your Alokdhara account and clears your '
+              'local data. Enter your password to confirm.',
+            ),
+            const SizedBox(height: 14),
+            AppTextField(
+              label: 'Current password',
+              hint: 'Enter your password',
+              controller: _password,
+              isPassword: true,
+              validator: (v) =>
+                  Validators.required(v, 'Enter your password to confirm'),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: const TextStyle(color: AppColors.danger, fontSize: 13),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isLoading ? null : () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        if (_isLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          )
+        else
+          TextButton(
+            onPressed: _delete,
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: AppColors.danger),
+            ),
+          ),
+      ],
     );
   }
 }
